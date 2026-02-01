@@ -1,4 +1,4 @@
-import type { BrokerOptions } from "moleculer";
+import type { BrokerOptions, Context, Service } from "moleculer";
 import { Errors } from "moleculer";
 
 import { Middleware as ChannelMiddleware } from "@moleculer/channels";
@@ -64,8 +64,10 @@ const brokerConfig: BrokerOptions = {
   // More info: https://moleculer.services/docs/0.15/networking.html
   // Note: During the development, you don't need to define it because all services will be loaded locally.
   // In production you can set it via `TRANSPORTER=nats://localhost:4222` environment variable.
-//   transporter: null, //"NATS",
-  transporter:"NATS",
+  //   transporter: null, //"NATS",
+  //   transporter: "NATS",
+  transporter: "redis://:123456@127.0.0.1:6379",//
+
   // Define a cacher.
   // More info: https://moleculer.services/docs/0.15/caching.html
   cacher: "Redis",
@@ -151,13 +153,10 @@ const brokerConfig: BrokerOptions = {
     concurrency: 10,
     // Maximum size of queue
     maxQueueSize: 100,
-  },
-
+  }, //
   // Enable action & event parameter validation. More info: https://moleculer.services/docs/0.15/validating.html
-  validator: true,
-
-  errorHandler: undefined,//
-
+  validator: true, //
+  errorHandler: undefined, //
   // Enable/disable built-in metrics function. More info: https://moleculer.services/docs/0.15/metrics.html
   metrics: {
     enabled: true,
@@ -194,7 +193,7 @@ const brokerConfig: BrokerOptions = {
         // Width of row
         width: 100,
         // Gauge width in the row
-        gaugeWidth: 40,//
+        gaugeWidth: 40, //
       },
     },
   },
@@ -211,6 +210,21 @@ const brokerConfig: BrokerOptions = {
       adapter: process.env.WORKFLOWS_URL || "Redis",
       tracing: true,
     }),
+    {
+      call(next: any, action: any) {
+        return async (ctx: any) => {
+          //做一些校验
+          let res = await next(ctx);
+          return res;
+        };
+      },
+      localAction(next: any, action: any) {
+        return async (ctx: any) => {
+          let res = await next(ctx);
+          return res;
+        };
+      },
+    },
   ],
 
   // REPL options

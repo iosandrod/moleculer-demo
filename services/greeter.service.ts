@@ -1,116 +1,55 @@
-import type { Context, ServiceSchema, ServiceSettingSchema } from "moleculer";
-import fs from 'fs'
-export interface ActionHelloParams {
-	name: string;
+import type { Context, Service, ServiceSchema } from "moleculer";
+
+interface WorkflowPayload {
+	card?: string;
+	amount?: number;
+	productId?: string;
+	quantity?: number;
+	address?: string;
 }
 
-interface GreeterSettings extends ServiceSettingSchema {
-	defaultName: string;
+interface PaymentResult {
+	status: "wait" | "success" | "failed";
+	transactionId: string;
 }
-
-interface GreeterMethods {
-	uppercase(str: string): string;
-}
-
-interface GreeterLocalVars {
-	myVar: string;
-}
-//@ts-ignore
-const GreeterService: ServiceSchema<GreeterSettings, GreeterMethods, GreeterLocalVars> = {
-	name: "greeter",
-
-	/**
-	 * Settings. More info: https://moleculer.services/docs/0.15/services.html#Settings
-	 */
+const GreeterService: ServiceSchema = {
 	settings: {
-		defaultName: "Moleculer"
-	},
-
+		orderField: "id",
+	}, //
+	name: "greeter",
 	/**
-	 * Dependencies. More info: https://moleculer.services/docs/0.15/services.html#Dependencies
-	 */
-	dependencies: [],
-
-	/**
-	 * Actions. More info: https://moleculer.services/docs/0.15/actions.html
+	 * Workflows. More info: https://github.com/moleculerjs/workflows
 	 */
 	actions: {
-		/**
-		 * Say a 'Hello' action.
-		 *
-		 * @returns
-		 */
 		hello: {
-			// rest: {
-			// 	method: "GET",
-			// 	path: "/hello"
-			// },
-			graphql: {
-				query: "hello: String"
-			},
-			async handler(ctx: Context): Promise<string> {
-				// console.log(ctx,'testCtx')//
-				console.log(this,ctx )//
-				let file
-				return "Hello Moleculer";
-			}
-		},
-
-		/**
-		 * Welcome, a username
-		 *
-		 * @param {String} name - User name
-		 */
+			rest: {
+				method: "POST", //
+				path: "/hello",
+			},//
+			//   rest: "GET /hello", //
+			handler: async function (this: Service, ctx) {//
+				let _d = await this.broker.call('orders.getData')
+				// return _d;//
+				// return Promise.reject('出错了')//
+				return "hello"; //
+			}, //
+		}, //
 		welcome: {
-			rest: "/welcome",
 			params: {
-				name: "string"
+				name: "string",
 			},
-			graphql: {
-				mutation: "welcome(name: String!): String"
+			handler: function (ctx: Context<{ name: string }>) {
+				return `Welcome, ${ctx.params.name}`;
+			}, //
+		},
+	},
+	hooks: {
+		before: {
+			"*": async function (ctx: Context<any>) {
+				console.log("before hook"); //
 			},
-			async handler(ctx: Context<ActionHelloParams>): Promise<string> {
-				// return `Welcome, ${this.uppercase(ctx.params.name)}`;
-				let fileFn=await import(`../testFn.js?t=${Date.now()}`)//
-				let d=await fileFn.default(ctx)
-				return d;////
-			}
-		}
+		},
 	},
-
-	/**
-	 * Events. More info: https://moleculer.services/docs/0.15/events.html
-	 */
-	events: {},
-
-	/**
-	 * Methods. More info: https://moleculer.services/docs/0.15/services.html#Methods
-	 */
-	methods: {
-		uppercase(str: string): string {
-			return str.toUpperCase();
-		}
-	},
-
-	/**
-	 * Service created lifecycle event handler
-	 * More info: https://moleculer.services/docs/0.15/lifecycle.html#created-event-handler
-	 */
-	created() {
-		this.myVar = "myValue";
-	},
-
-	/**
-	 * Service started lifecycle event handler
-	 * More info: https://moleculer.services/docs/0.15/lifecycle.html#started-event-handler
-	 */
-	async started() {},
-
-	/**
-	 * Service stopped lifecycle event handler
-	 * More info: https://moleculer.services/docs/0.15/lifecycle.html#stopped-event-handler
-	 */
-	async stopped() {}
 };
 
 export default GreeterService;

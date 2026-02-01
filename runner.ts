@@ -11,13 +11,13 @@ import kleur from "kleur";
 import _ from "lodash";
 import Args from "args";
 import { inspect } from "util";
-import * as globPkg from "glob"; //
 
 import { ServiceBroker } from "moleculer";
 import { Utils as utils } from "moleculer";
 import { createRequire } from "module";
 
 const require = createRequire(import.meta.url);
+import * as globPkg from "glob"; //
 const glob = globPkg.sync;
 
 const stopSignals: NodeJS.Signals[] = [
@@ -64,7 +64,7 @@ export default class MoleculerRunner {
    */
   processFlags(procArgs: string[]) {
     Args.option("config", "Load the configuration from a file")
-      .option("repl", "Start REPL mode", false)
+      .option("repl", "Start REPL mode", true) //
       .option(["H", "hot"], "Hot reload services if changed", false)
       .option("silent", "Silent mode. No logger", false)
       .option("env", "Load .env file from the current directory")
@@ -249,14 +249,83 @@ export default class MoleculerRunner {
       return false;
     }
   }
+  async startServiceWithOwnBroker(serviceFile: string) {
+    const broker = new ServiceBroker({
+      ...this.config,
+      nodeID: `${this.config.nodeID || utils.getNodeID()}-${path.basename(
+        serviceFile,
+        path.extname(serviceFile)
+      )}`,
+    });
 
+    broker.runner = this;
+    broker.loadService(serviceFile);
+
+    await broker.start();
+
+    if (this.flags.repl) {
+      broker.repl();
+    }
+
+    return broker;
+  }
+  loadServicesBroker(_folder = "./services", _fileMask = "**/*.service.js") {
+    // if (1 == 1) {
+    //   return; //
+    // }
+    if (cluster.isPrimary) {
+      return;
+    }
+    let filepath = process.env.filepath;
+    console.log(filepath, "test_path"); //
+    if (filepath) {
+      console.log(filepath, "test_path");
+    } else {
+      return;
+    }
+    this.watchFolders.length = 0;
+    let fileMask = _fileMask || "**/*.service.ts";
+    const serviceDir = process.env.SERVICEDIR || "";
+    const svcDir = path.isAbsolute(serviceDir)
+      ? serviceDir
+      : path.resolve(process.cwd(), serviceDir); //
+    let serviceFiles;
+    let folder = _folder || svcDir;
+    if (Array.isArray(fileMask)) {
+      serviceFiles = fileMask.map((f) => path.join(folder, f));
+    } else {
+      let baseDir = path.resolve(folder);
+      serviceFiles = glob(fileMask, {
+        cwd: baseDir, // 从 baseDir 开始查找
+        nodir: true, // 只返回文件
+        absolute: true, // 返回绝对路径
+        dot: true, // 包括以 . 开头的文件
+      });
+    }
+    serviceFiles.forEach((s) => {
+      let config = _.cloneDeep(this.config);
+      config.metrics = {
+        enable: false,
+      }; //
+      config.mixin;
+      config.nodeID = `${config.nodeID || utils.getNodeID()}-${path.basename(
+        s,
+        path.extname(s)
+      )}`;
+      let broker = new ServiceBroker(config);
+      broker.loadService(s); //
+      broker.start().then(() => {
+        //
+        console.log(`${s} start success`); //
+      });
+    });
+  }
   /**
    * Load services (完整逻辑)
    */
   loadServices() {
     this.watchFolders.length = 0;
     const fileMask = this.flags.mask || "**/*.service.ts";
-	console.log(fileMask,'test_mark');//
     const serviceDir = process.env.SERVICEDIR || "";
     const svcDir = path.isAbsolute(serviceDir)
       ? serviceDir
@@ -266,7 +335,7 @@ export default class MoleculerRunner {
 
     if (process.env.SERVICES || process.env.SERVICEDIR) {
       if (this.isDirectory(svcDir) && !process.env.SERVICES) {
-        this.broker.loadServices(svcDir, fileMask);
+        this.loadServicesBroker(svcDir, fileMask);
         if (this.config.hotReload) this.watchFolders.push(svcDir);
       } else if (process.env.SERVICES) {
         patterns = process.env.SERVICES.split(",");
@@ -300,15 +369,15 @@ export default class MoleculerRunner {
           } else {
             files = glob(p, { cwd: svcDir, absolute: true });
           }
-
           if (skipping) {
             serviceFiles = serviceFiles.filter((f) => !files.includes(f));
           } else {
             serviceFiles.push(...files);
-          }
+          } //
         });
-
-      _.uniq(serviceFiles).forEach((f) => this.broker.loadService(f));
+      _.uniq(serviceFiles).forEach((f) => {
+        this.broker.loadService(f);
+      });
     }
   }
 
@@ -349,30 +418,39 @@ export default class MoleculerRunner {
   }
 
   startBroker() {
-    this.worker = cluster.worker ?? null;
-
-    if (this.worker) {
-      this.config.nodeID =
-        (this.config.nodeID || utils.getNodeID()) + "-" + this.worker.id;
-    }
-
-    this.broker = new ServiceBroker({ ...this.config });
-    this.broker.runner = this;
-
-    this.loadServices();
-	// if(1==1){
-	// 	return //
-	// }
-    if (this.watchFolders.length > 0) {
-      this.broker.runner.folders = this.watchFolders;
-    }
-
-    return this.broker.start().then(() => {
-      if (this.flags.repl && (!this.worker || this.worker.id === 1)) {
-        this.broker.repl();
+    if (cluster.isPrimary) {
+      this.worker = cluster.worker ?? null;
+      if (this.worker) {
+        this.config.nodeID =
+          (this.config.nodeID || utils.getNodeID()) + "-" + this.worker.id;
       }
-      return this.broker;
-    });
+
+      this.broker = new ServiceBroker({ ...this.config });
+      this.broker.runner = this;
+      this.loadServices();
+      if (this.watchFolders.length > 0) {
+        this.broker.runner.folders = this.watchFolders;
+      }
+      return this.broker.start().then(() => {
+        if (this.flags.repl && (!this.worker || this.worker.id === 1)) {
+          this.broker.repl();
+        }
+        return this.broker; //
+      });
+    } else {
+      // console.log(process.env.filename)///
+      this.broker = new ServiceBroker({
+        ...this.config,
+        metrics: {
+          enabled: false,
+        },
+      }); //
+      this.broker.runner = this;
+      this.broker.loadService(process.env.filename); //
+      return this.broker.start().then(() => {
+        console.log("worker start"); //
+      });
+    }
   }
 
   private _run() {
@@ -384,7 +462,7 @@ export default class MoleculerRunner {
       })
       .then(() => this.startBroker())
       .catch((err) => {
-		logger.error(err);//
+        logger.error(err); //
         // logger.error(err);
         // process.exit(1);
       });
@@ -401,16 +479,68 @@ export default class MoleculerRunner {
   }
 
   start(args: string[]) {
-    return Promise.resolve()
-      .then(() => this.processFlags(args))
-      .then(() => {
-        if (this.flags.instances !== undefined && cluster.isPrimary) {
-          return this.startWorkers(this.flags.instances);
-        }
-        return this._run();
-      });
+    if (cluster.isPrimary) {
+      return Promise.resolve()
+        .then(() => this.processFlags(args))
+        .then(() => {
+          if (this.flags.instances !== undefined && cluster.isPrimary) {
+            return this.startWorkers(this.flags.instances);
+          }
+          return this._run();
+        })
+        .then(() => {
+          //
+        });
+    } else {
+      return Promise.resolve()
+        .then(() => this.processFlags(args))
+        .then(() => {
+          if (this.flags.instances !== undefined && cluster.isPrimary) {
+            return this.startWorkers(this.flags.instances);
+          }
+          return this._run();
+        })
+        .then(() => {
+          //
+        });
+    }
   }
 }
-
-const n = new MoleculerRunner(); //
-n.start(process.argv);
+function main() {
+  const n = new MoleculerRunner(); //
+  n.start(process.argv);
+  if (cluster.isPrimary) {
+    let fileMask = "**/*.service.ts";
+    const serviceDir = process.env.SERVICEDIR || "";
+    const svcDir = path.isAbsolute(serviceDir)
+      ? serviceDir
+      : path.resolve(process.cwd(), serviceDir); //
+    let serviceFiles;
+    let folder = svcDir;
+    if (Array.isArray(fileMask)) {
+      serviceFiles = fileMask.map((f) => path.join(folder, f));
+    } else {
+      let baseDir = path.resolve(folder);
+      serviceFiles = glob(fileMask, {
+        cwd: baseDir, // 从 baseDir 开始查找
+        nodir: true, // 只返回文件
+        absolute: true, // 返回绝对路径
+        dot: true, // 包括以 . 开头的文件
+      });
+    }
+    let arr: any[] = [];
+    let startFork = (s: string) => {
+      let w = cluster.fork({
+        filename: s,
+      });
+      w.on("exit", (code, signal) => {
+        logger.info(`Worker #${w.id} ${s} restarting...`);
+        startFork(s);
+      });
+    };
+    serviceFiles.forEach((s) => {
+      startFork(s); //
+    }); //
+  }
+}
+main();

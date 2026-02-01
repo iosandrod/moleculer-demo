@@ -6,8 +6,8 @@
   "scripts": {
     "build": "tsc --project tsconfig.build.json || cd .",
     "postbuild": "echo {\"type\": \"commonjs\"} > dist/package.json",
-    "dev": "tsx ./node_modules/moleculer/bin/moleculer-runner.js --config moleculer.config.ts --hot --repl services/**/*.service.ts",
-    "dev1": "tsx  ./runner.ts --config moleculer.config.ts --hot --repl services/**/*.service.ts",
+    "dev": "tsx  ./runner.ts --config moleculer.config.ts --hot --repl services/**/*.service.ts",
+    "dev:debug": "tsx --inspect  ./runner.ts --config moleculer.config.ts --hot --repl services/**/*.service.ts",
     "start": "moleculer-runner --config dist/moleculer.config.js",
     "cli": "moleculer connect NATS",
     "typecheck": "tsc --noEmit true",
