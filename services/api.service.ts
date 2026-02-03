@@ -16,7 +16,7 @@ import type {
 	ApolloServiceSettings,
 } from "moleculer-apollo-server";
 import { GraphQLJSONObject } from "graphql-type-json";
-
+//@ts-ignore
 interface MetaUser {
 	id: number;
 	name: string;
@@ -137,12 +137,10 @@ const ApiService: IOServiceSchema<
 								ctx.meta.socketid = socket.id
 							},
 							onAfterCall: async function (ctx: any, socket: { emit: (arg0: string, arg1: any) => void; }, res: any) {
-								// socket.emit('afterCall', res)
-								console.log(ctx,'test_ctx')//
 								return {
 									status: 200,
 									data: res//
-								}
+								}//
 							}
 						}
 					}
@@ -189,7 +187,6 @@ const ApiService: IOServiceSchema<
 				return null;
 			}
 		},
-		
 		authorize(ctx: Context<null, Meta>, route: Route, req: IncomingRequest) {
 			const user = ctx.meta.user;
 			if (req.$action.auth == "required" && !user) {

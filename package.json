@@ -14,6 +14,7 @@
     "ci": "vitest --watch",
     "test": "vitest --run --coverage",
     "lint": "eslint",
+    "db:init":"",
     "lint:fix": "eslint --fix",
     "dc:up": "docker compose up --build -d",
     "dc:logs": "docker compose logs -f",
@@ -45,7 +46,7 @@
   },
   "dependencies": {
     "@moleculer/channels": "^0.4.0",
-    "@moleculer/database": "^0.8.0",
+    "@moleculer/database": "^0.3.0",
     "@moleculer/workflows": "^0.1.2",
     "@seald-io/nedb": "^4.1.2",
     "@types/args": "^5.0.4",

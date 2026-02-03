@@ -487,3 +487,17 @@ n.start(process.argv);
 		 *
 		 * PLEASE NOTE, IT'S JUST AN EXAMPLE IMPLEMENTATION. DO NOT USE IN PRODUCTION!
 		 */
+
+
+
+hooks: {
+				after: [
+					function (this: GreeterThis, ctx: Context, res: any): any {
+						return res;
+					},
+					async function (ctx: Context, res: any): Promise<any> {
+						return await Promise.resolve(res);
+					},
+					"anotherHookAfter"
+				]
+			}

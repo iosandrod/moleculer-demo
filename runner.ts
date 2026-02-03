@@ -427,7 +427,7 @@ export default class MoleculerRunner {
 
       this.broker = new ServiceBroker({ ...this.config });
       this.broker.runner = this;
-      this.loadServices();
+    //   this.loadServices();
       if (this.watchFolders.length > 0) {
         this.broker.runner.folders = this.watchFolders;
       }

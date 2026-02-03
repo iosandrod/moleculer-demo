@@ -22,24 +22,24 @@ export default function (opts: DbMixinOpts): DbServiceSchema {
 			// In production use MongoDB
 			process.env.DB_URI?.startsWith("mongodb://")
 				? {
-						type: "MongoDB",
-						options: {
-							uri: process.env.DB_URI
-						}
+					type: "MongoDB",
+					options: {
+						uri: process.env.DB_URI
 					}
+				}
 				: {
-						type: "NeDB",
-						options:
-							// In unit/integration tests use in-memory DB. Jest sets the NODE_ENV automatically
-							// During dev use file storage
-							process.env.NODE_ENV === "test"
-								? {
-										neDB: {
-											inMemoryOnly: true
-										}
-									}
-								: `./data/${collection}.db`
-					},
+					type: "NeDB",
+					options:
+						// In unit/integration tests use in-memory DB. Jest sets the NODE_ENV automatically
+						// During dev use file storage
+						process.env.NODE_ENV === "test"
+							? {
+								neDB: {
+									inMemoryOnly: true
+								}
+							}
+							: `./data/${collection}.db`
+				},
 		strict: false
 	});
 
@@ -50,30 +50,17 @@ export default function (opts: DbMixinOpts): DbServiceSchema {
 		 * Mixins. More info: https://moleculer.services/docs/0.15/services.html#Mixins
 		 */
 		mixins: [
-			// @moleculer/database config: More info: https://github.com/moleculerjs/database
 			DbService(opts)
 		],
-
 		/**
 		 * Events. More info: https://moleculer.services/docs/0.15/events.html
 		 */
 		events: {
-			/**
-			 * Subscribe to the cache clean event. If it's triggered
-			 * clean the cache entries for this service.
-			 */
 			async [cacheCleanEventName]() {
 				await this.broker.cacher?.clean(`${this.fullName}.*`);
 			}
 		},
-
-		/**
-		 * Service started lifecycle event handler
-		 * More info: https://moleculer.services/docs/0.15/lifecycle.html#started-event-handler
-		 */
 		async started() {
-			// Check the count of items in the DB. If it's empty,
-			// call the `seedDB` method of the service.
 			if (this.seedDB) {
 				const adapter = await this.getAdapter();
 				const count = await adapter.count();

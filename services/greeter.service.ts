@@ -29,9 +29,7 @@ const GreeterService: ServiceSchema = {
 			//   rest: "GET /hello", //
 			handler: async function (this: Service, ctx) {//
 				let _d = await this.broker.call('orders.getData')
-				// return _d;//
-				// return Promise.reject('出错了')//
-				return "hello"; //
+				return _d//
 			}, //
 		}, //
 		welcome: {
